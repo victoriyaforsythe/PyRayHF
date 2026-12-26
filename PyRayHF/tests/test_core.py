@@ -28,6 +28,7 @@ from PyRayHF.library import smooth_nonuniform_grid
 from PyRayHF.library import tan_from_mu_scalar
 from PyRayHF.library import trace_ray_cartesian_gradient
 from PyRayHF.library import trace_ray_cartesian_snells
+from PyRayHF.library import trace_ray_spherical_gradient
 from PyRayHF.library import trace_ray_spherical_snells
 from PyRayHF.library import vertical_forward_operator
 from PyRayHF.library import vertical_to_magnetic_angle
@@ -885,6 +886,67 @@ def test_spherical_snells_flat_earth_limit():
     assert np.nanmax(result_sph["z"]) > 100.0
     assert np.isclose(result_cart["z"][-1], 0.0, atol=1e-3)
     assert np.isclose(result_sph["z"][-1], 0.0, atol=1e-3)
+
+
+def trace_spherical_test_ray(f0_Hz, elevation_deg, **kwargs):
+    """Trace a spherical gradient ray through a single Gaussian layer."""
+    z_grid = np.linspace(0, 600, 201)
+    x_grid = np.linspace(-2000, 2000, 201)
+    Ne = 1e12 * np.exp(-(z_grid - 250)**2 / (2 * 60**2))
+    Ne_grid = np.tile(Ne[:, np.newaxis], (1, x_grid.size))
+
+    X = find_X(Ne_grid, f0_Hz)
+    Y = find_Y(f0_Hz, np.full_like(Ne_grid, 4e-5))
+    mu, mup = find_mu_mup(X, Y, np.full_like(Ne_grid, 45.0), "O")
+
+    n_and_grad_rphi = build_refractive_index_interpolator_spherical(
+        z_grid, x_grid, mu)
+    mup_func = build_mup_function(mup_field=mup,
+                                  x_grid=x_grid,
+                                  z_grid=z_grid,
+                                  geometry="spherical")
+
+    return trace_ray_spherical_gradient(n_and_grad_rphi=n_and_grad_rphi,
+                                        mup_func=mup_func,
+                                        x0_km=0.0,
+                                        z0_km=0.0,
+                                        elevation_deg=elevation_deg,
+                                        s_max_km=3000.0,
+                                        max_step_km=5.0,
+                                        **kwargs)
+
+
+def test_spherical_gradient_stops_at_ground():
+    """Test that a reflected spherical ray stops when it lands."""
+    result = trace_spherical_test_ray(10e6, 30.0)
+
+    assert result["status"] == "ground"
+    assert result["t"][-1] < 3000.0, "Ray should stop before s_max_km"
+    assert np.isclose(result["z"][-1], 0.0, atol=1e-2)
+    assert result["ground_range_km"] == result["x"][-1]
+    assert result["z_apex_km"] > 100.0
+
+
+def test_spherical_gradient_stops_at_top():
+    """Test that an escaping spherical ray stops at the top of the domain."""
+    _, _, R_E, _ = constants()
+    result = trace_spherical_test_ray(20e6, 80.0, r_max_km=R_E + 500.0)
+
+    assert result["status"] == "domain"
+    assert np.isclose(result["z"][-1], 500.0, atol=1e-6)
+    assert np.isnan(result["ground_range_km"])
+
+
+@pytest.mark.parametrize("elevation_deg, limit",
+                         [(30.0, {"phi_max": 0.03}),
+                          (150.0, {"phi_min": -0.03})])
+def test_spherical_gradient_stops_at_sides(elevation_deg, limit):
+    """Test that a spherical ray stops at the azimuth limits."""
+    result = trace_spherical_test_ray(10e6, elevation_deg, **limit)
+
+    assert result["status"] == "domain"
+    assert np.isclose(result["phi"][-1], *limit.values(), atol=1e-9)
+    assert np.isnan(result["ground_range_km"])
 
 
 def test_oblique_to_vertical_identities():

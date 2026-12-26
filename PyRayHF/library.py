@@ -1031,6 +1031,27 @@ def event_x_right(s: float, y: np.ndarray, x_max_km: float) -> float:
     return x_max_km - y[0]
 
 
+def event_spherical_ground(s: float, y: np.ndarray,
+                           r_ground_km: float) -> float:
+    """Stop when spherical ray hits or goes below the ground."""
+    return y[0] - r_ground_km - 1e-3
+
+
+def event_spherical_top(s: float, y: np.ndarray, r_max_km: float) -> float:
+    """Stop when spherical ray leaves the top of the domain."""
+    return r_max_km - y[0]
+
+
+def event_spherical_phi_min(s: float, y: np.ndarray, phi_min: float) -> float:
+    """Stop when spherical ray exits the lower azimuth boundary."""
+    return y[1] - phi_min
+
+
+def event_spherical_phi_max(s: float, y: np.ndarray, phi_max: float) -> float:
+    """Stop when spherical ray exits the upper azimuth boundary."""
+    return phi_max - y[1]
+
+
 def tan_from_mu_scalar(mu_val: float, p: float) -> float:
     """Compute tanθ safely for Snell's law in plasma.
 
@@ -2235,12 +2256,12 @@ def trace_ray_spherical_gradient(
 
     eval_counter = {'n': 0}
 
-    # --- Use global shared event helpers directly (no lambdas)
+    # --- Use spherical event helpers, since the state is [r, φ, v_r, v_φ]
     events = [
-        partial(event_ground, z_ground_km=R_E + z_ground_km),
-        partial(event_z_top, z_max_km=r_max_km),
-        partial(event_x_left, x_min_km=phi_min),
-        partial(event_x_right, x_max_km=phi_max)]
+        partial(event_spherical_ground, r_ground_km=R_E + z_ground_km),
+        partial(event_spherical_top, r_max_km=r_max_km),
+        partial(event_spherical_phi_min, phi_min=phi_min),
+        partial(event_spherical_phi_max, phi_max=phi_max)]
 
     for ev in events:
         ev.terminal, ev.direction = True, -1.0
