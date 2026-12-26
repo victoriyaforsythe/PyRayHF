@@ -5,6 +5,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 ## 0.X.X (XX-XX-2026)
 * Fixed NumPy >= 2.3 compatibility issue that arose when converting a single value from an array to a float
 * Replaced deprecated `pkg_resources` in favor of `importlib.metadata` for version number in conf.py 
+* Fixed the stop conditions in `trace_ray_spherical_gradient`, which never triggered, so rays now stop at the ground and domain limits
 
 ## 0.1.0 (12-23-2025)
 * 2-D raytracing functions are added
