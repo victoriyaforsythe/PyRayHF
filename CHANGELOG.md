@@ -4,7 +4,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## 0.X.X (XX-XX-2026)
 * Fixed NumPy >= 2.3 compatibility issue that arose when converting a single value from an array to a float
-* Replaced deprecated `pkg_resources` in favor of `importlib.metadata` for version number in conf.py 
+* Replaced deprecated `pkg_resources` in favor of `importlib.metadata` for version number in conf.py
+* Fixed hard coded home directory path in tutorials to use relative path.
 
 ## 0.1.0 (12-23-2025)
 * 2-D raytracing functions are added
